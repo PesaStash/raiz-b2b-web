@@ -16,9 +16,9 @@ export const companyDocumentSlots = [
   },
   {
     title: "Memorandum and articles",
-    helper: "The MEMART filed with the CAC",
+    helper: "The MEMART filed with the CAC. Not required for sole proprietorships.",
     purpose: "business_formation",
-    requirement: "always",
+    requirement: "except_sole_prop",
   },
   {
     title: "Proof of business address",
@@ -30,7 +30,7 @@ export const companyDocumentSlots = [
     title: "Ownership structure chart",
     helper: "Show who owns the business and each owner’s percentage",
     purpose: "ownership_chart",
-    requirement: "always",
+    requirement: "optional",
   },
   {
     title: "Proof of nature of business",
@@ -58,11 +58,39 @@ export function businessWebsite(draft: Record<string, unknown> | undefined) {
   return value.trim();
 }
 
+export function businessType(draft: Record<string, unknown> | undefined) {
+  const profile = draft?.business_profile;
+  const nested =
+    profile !== null && typeof profile === "object" && !Array.isArray(profile)
+      ? (profile as Record<string, unknown>).business_type
+      : undefined;
+  const value =
+    typeof nested === "string"
+      ? nested
+      : typeof draft?.business_type === "string"
+        ? draft.business_type
+        : "";
+  return value.trim();
+}
+
+export function isSoleProprietorship(draft: Record<string, unknown> | undefined) {
+  const type = businessType(draft).toLowerCase().replace(/[\s-]+/g, "_");
+  return type === "sole_prop" || type === "sole_proprietorship";
+}
+
+/** The API still reports this when the chart is absent. The flow does not require it. */
+export function isOptionalOwnershipRequirement(key: string) {
+  return key === "ownership_structure_attestation_or_document";
+}
+
 export function slotIsRequired(
   slot: CompanyDocumentSlot,
   draft: Record<string, unknown> | undefined,
 ) {
-  return slot.requirement === "always" || !businessWebsite(draft);
+  if (slot.requirement === "always") return true;
+  if (slot.requirement === "without_website") return !businessWebsite(draft);
+  if (slot.requirement === "except_sole_prop") return !isSoleProprietorship(draft);
+  return false;
 }
 
 /** Slot files are company documents. A person upload with the same description does not count. */

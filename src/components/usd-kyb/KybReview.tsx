@@ -28,6 +28,7 @@ import {
 } from "@/lib/usd-kyb/personDetails";
 import {
   companyDocumentRequirementMessage,
+  isOptionalOwnershipRequirement,
   missingCompanyDocuments,
 } from "@/lib/usd-kyb/documents";
 import type { KybPerson } from "@/types/usdKyb";
@@ -50,7 +51,9 @@ export function Requirements({
   navigate?: (step: number, requirement?: string) => void;
 }) {
   const legacyBankSetup = needsBridgeAgreement(editor.bundle?.case);
-  const applies = (key: string) => legacyBankSetup || !isBridgeAgreementRequirement(key);
+  const applies = (key: string) =>
+    !isOptionalOwnershipRequirement(key) &&
+    (legacyBankSetup || !isBridgeAgreementRequirement(key));
   const correctionFor = (key: string) =>
     groupFieldErrors(editor.fieldErrors ?? []).find(
       (error) => error.field === key,
