@@ -168,10 +168,16 @@ export default function DocumentsStage({ editor }: { editor: KybEditor }) {
               <div>
                 <h3 className="text-[15px] font-semibold">
                   {slot.title}
-                  {required && (
+                  {required ? (
                     <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-kyb-muted">
                       Required
                     </span>
+                  ) : (
+                    slot.requirement === "optional" && (
+                      <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-kyb-muted">
+                        Optional
+                      </span>
+                    )
                   )}
                 </h3>
                 <p className="mt-1 text-[13px] text-kyb-muted">{slot.helper}</p>

@@ -40,6 +40,7 @@ import { isBridgeAgreementRequirement, needsBridgeAgreement, signedAgreementId }
 import { RequestUsdOnboardingApi } from "@/services/business";
 import {
   companyDocumentRequirementMessage,
+  isOptionalOwnershipRequirement,
   missingCompanyDocuments,
 } from "@/lib/usd-kyb/documents";
 import KybReview, { SubmittedCase } from "./KybReview";
@@ -93,6 +94,7 @@ export function KybWorkspace({
   const legacyBankSetup = needsBridgeAgreement(editor.bundle?.case);
   const blocksLocalReview = (key: string) =>
     !deferredRequirements.has(key) &&
+    !isOptionalOwnershipRequirement(key) &&
     (legacyBankSetup || !isBridgeAgreementRequirement(key));
   const [issues, setIssueState] = useState<string[]>([]);
   const setIssues = (keys: string[]) => {
