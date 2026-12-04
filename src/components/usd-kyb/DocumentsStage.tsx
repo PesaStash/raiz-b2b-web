@@ -173,7 +173,8 @@ export default function DocumentsStage({ editor }: { editor: KybEditor }) {
                       Required
                     </span>
                   ) : (
-                    slot.requirement === "optional" && (
+                    (slot.requirement === "optional" ||
+                      slot.requirement === "except_sole_prop") && (
                       <span className="ml-2 text-xs font-semibold uppercase tracking-wide text-kyb-muted">
                         Optional
                       </span>

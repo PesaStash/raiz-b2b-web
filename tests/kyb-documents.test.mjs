@@ -47,6 +47,34 @@ test("company documents are required, the ownership chart is optional, and proof
     missingCompanyDocuments([], { primary_website: "https://example.com" }),
     required,
   );
+  const withoutMemart = required.filter(
+    (title) => title !== "Memorandum and articles",
+  );
+  assert.deepEqual(
+    missingCompanyDocuments([], {
+      business_profile: {
+        business_type: "sole_prop",
+        primary_website: "https://example.com",
+      },
+    }),
+    withoutMemart,
+  );
+  assert.deepEqual(
+    missingCompanyDocuments([], {
+      business_type: "Sole Proprietorship",
+      primary_website: "https://example.com",
+    }),
+    withoutMemart,
+  );
+  assert.deepEqual(
+    missingCompanyDocuments([], {
+      business_profile: {
+        business_type: "llc",
+        primary_website: "https://example.com",
+      },
+    }),
+    required,
+  );
 });
 
 test("a slot is satisfied only by a company file saved with that description", () => {
