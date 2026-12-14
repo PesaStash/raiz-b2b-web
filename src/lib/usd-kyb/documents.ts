@@ -16,9 +16,9 @@ export const companyDocumentSlots = [
   },
   {
     title: "Memorandum and articles",
-    helper: "The MEMART filed with the CAC",
+    helper: "The MEMART filed with the CAC. Not required for sole proprietorships.",
     purpose: "business_formation",
-    requirement: "always",
+    requirement: "except_sole_prop",
   },
   {
     title: "Proof of business address",
@@ -30,7 +30,8 @@ export const companyDocumentSlots = [
     title: "Ownership structure chart",
     helper: "Show who owns the business and each owner’s percentage",
     purpose: "ownership_chart",
-    requirement: "always",
+    // "optional" stays in the type so this can be flipped back without a UI change.
+    requirement: "always" as "always" | "optional",
   },
   {
     title: "Proof of nature of business",
@@ -58,11 +59,50 @@ export function businessWebsite(draft: Record<string, unknown> | undefined) {
   return value.trim();
 }
 
+export function businessType(draft: Record<string, unknown> | undefined) {
+  const profile = draft?.business_profile;
+  const nested =
+    profile !== null && typeof profile === "object" && !Array.isArray(profile)
+      ? (profile as Record<string, unknown>).business_type
+      : undefined;
+  const value =
+    typeof nested === "string"
+      ? nested
+      : typeof draft?.business_type === "string"
+        ? draft.business_type
+        : "";
+  return value.trim();
+}
+
+export function isSoleProprietorship(draft: Record<string, unknown> | undefined) {
+  const type = businessType(draft).toLowerCase().replace(/[\s-]+/g, "_");
+  return type === "sole_prop" || type === "sole_proprietorship";
+}
+
+/**
+ * Required while the API still lists `ownership_structure_attestation_or_document`.
+ * Return true again once the backend no longer requires it.
+ */
+export function isOptionalOwnershipRequirement(_key: string) {
+  return false;
+}
+
+/** The chart upload already covers this API key, so don’t list both. */
+export function shownRequirements(keys: string[]) {
+  if (!keys.includes("Ownership structure chart")) return keys;
+  return keys.filter(
+    (key) => key !== "ownership_structure_attestation_or_document",
+  );
+}
+
 export function slotIsRequired(
   slot: CompanyDocumentSlot,
   draft: Record<string, unknown> | undefined,
 ) {
-  return slot.requirement === "always" || !businessWebsite(draft);
+  if (slot.requirement === "always") return true;
+  if (slot.requirement === "without_website") return !businessWebsite(draft);
+  if (slot.requirement === "except_sole_prop") return !isSoleProprietorship(draft);
+  return false;
 }
 
 /** Slot files are company documents. A person upload with the same description does not count. */
@@ -91,6 +131,8 @@ export function isCompanyDocumentRequirement(key: string) {
 }
 
 export function companyDocumentRequirementMessage(key: string) {
+  if (key === "ownership_structure_attestation_or_document")
+    return "Upload Ownership structure chart";
   const slot = companyDocumentSlots.find((item) => item.title === key);
   if (!slot) return undefined;
   if (slot.requirement === "without_website")

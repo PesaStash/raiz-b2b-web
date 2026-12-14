@@ -1,7 +1,8 @@
 "use client";
 import WalletDialog from "@/components/onboarding/WalletDialog";
 import { isEntityRestricted, isWalletOnly } from "@/lib/businessWallets";
-import { isBridgeAgreementRequirement, needsBridgeAgreement } from "@/lib/usd-kyb/agreement";
+import { isBridgeAgreementRequirement, signedAgreementId } from "@/lib/usd-kyb/agreement";
+import KybTerms from "./KybTerms";
 import { useUser } from "@/lib/hooks/useUser";
 import { CurrencyFlag } from "@/app/(dashboard)/_components/global/GlobalUI";
 import { canCreateNgnWallet } from "@/utils/onboardingBranch";
@@ -28,7 +29,9 @@ import {
 } from "@/lib/usd-kyb/personDetails";
 import {
   companyDocumentRequirementMessage,
+  isOptionalOwnershipRequirement,
   missingCompanyDocuments,
+  shownRequirements,
 } from "@/lib/usd-kyb/documents";
 import type { KybPerson } from "@/types/usdKyb";
 import type { KybEditor } from "@/lib/hooks/useUsdKyb";
@@ -49,8 +52,7 @@ export function Requirements({
   editor: KybEditor;
   navigate?: (step: number, requirement?: string) => void;
 }) {
-  const legacyBankSetup = needsBridgeAgreement(editor.bundle?.case);
-  const applies = (key: string) => legacyBankSetup || !isBridgeAgreementRequirement(key);
+  const applies = (key: string) => !isOptionalOwnershipRequirement(key);
   const correctionFor = (key: string) =>
     groupFieldErrors(editor.fieldErrors ?? []).find(
       (error) => error.field === key,
@@ -70,21 +72,23 @@ export function Requirements({
       ...(peopleNeedingInvitation(editor.people).length
         ? ["associated_persons.invitations"]
         : []),
+      ...(editor.bundle?.review_blockers ?? []).filter(isBridgeAgreementRequirement),
     ]),
   ].filter(applies);
+  const outstanding = shownRequirements(hard);
   const pending = [
     ...new Set([
       ...editor.missing.filter((key) => deferredRequirements.has(key)),
       ...(editor.bundle?.review_blockers ?? []),
     ]),
-  ].filter(applies);
+  ].filter((key) => applies(key) && !isBridgeAgreementRequirement(key));
   return (
     <>
-      {hard.length > 0 && (
+      {outstanding.length > 0 && (
         <Notice error>
           <p className="font-semibold">These items need attention</p>
           <ul className="mt-2 space-y-2">
-            {hard.map((key) => (
+            {outstanding.map((key) => (
               <li key={key}>
                 {navigate ? (
                   <button
@@ -119,8 +123,7 @@ export function Requirements({
             ))}
           </ul>
           <p className="mt-2">
-            {legacyBankSetup ? "Complete these items before provider submission."
-              : "Complete outstanding identity checks while Raiz reviews your case."}
+            Complete outstanding identity checks while Raiz reviews your case.
           </p>
         </Notice>
       )}
@@ -466,6 +469,7 @@ export function SubmittedCase({ editor }: { editor: KybEditor }) {
   const [createPin, setCreatePin] = useState(false);
   const [walletDialog, setWalletDialog] = useState(false);
   const [createNgn, setCreateNgn] = useState(false);
+  const [termsBusy, setTermsBusy] = useState(false);
   const { user, refetch } = useUser();
   const hasTransactionPin = editor.access.user?.has_transaction_pin === true;
   const c = editor.bundle!.case;
@@ -481,6 +485,9 @@ export function SubmittedCase({ editor }: { editor: KybEditor }) {
   const bankInReview = c.status === "submitted_to_bridge" || c.status === "under_review";
   const walletApproved = c.status === "wallet_approved";
   const inReview = ["awaiting_admin_review", "awaiting_ubo", "submitted_to_bridge", "under_review"].includes(c.status);
+  const needsTerms =
+    !["completed", "rejected"].includes(c.status) &&
+    !signedAgreementId(editor.bundle);
   const titles: Record<string, string> = {
     awaiting_admin_review: "We’re reviewing your business",
     wallet_approved: walletReady ? "Your USD wallet is ready" : "Your USD wallet has been approved",
@@ -526,7 +533,9 @@ export function SubmittedCase({ editor }: { editor: KybEditor }) {
         })
       : "";
   const details = c.status === "awaiting_admin_review"
-    ? "Your documents are with our team. Complete any outstanding identity checks while we review them."
+    ? needsTerms
+      ? "Your documents are with our team. Accept account terms so review can continue, and complete any outstanding identity checks."
+      : "Your documents are with our team. Complete any outstanding identity checks while we review them."
     : walletApproved && !walletReady ? "Refresh to load your approved wallet."
     : submittedAt ? `Submitted ${submittedAt}.` : "Your details are saved.";
   return (
@@ -572,6 +581,9 @@ export function SubmittedCase({ editor }: { editor: KybEditor }) {
             View your accounts
           </Link>
         </div>
+      )}
+      {needsTerms && (
+        <KybTerms editor={editor} onBusyChange={setTermsBusy} />
       )}
       <section className="grid overflow-hidden rounded-2xl border border-kyb-border md:grid-cols-[minmax(0,1fr)_36%]">
         <div className="space-y-4 p-5 sm:p-8">
@@ -669,7 +681,7 @@ export function SubmittedCase({ editor }: { editor: KybEditor }) {
             
             width="fit"
             className="rounded-xl"
-            disabled={editor.busy}
+            disabled={editor.busy || termsBusy}
             onClick={() => void Promise.all([editor.reload(false), refetch()])}
           >
             {editor.busy ? "Refreshing…" : "Refresh status"}

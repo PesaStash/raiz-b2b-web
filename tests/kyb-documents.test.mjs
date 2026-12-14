@@ -27,7 +27,7 @@ const required = [
   "Ownership structure chart",
 ];
 
-test("company documents are required, and proof of nature is required only without a website", () => {
+test("company documents and the ownership chart are required, and proof of nature is required only without a website", () => {
   assert.deepEqual(missingCompanyDocuments([], {}), [
     ...required,
     "Proof of nature of business",
@@ -48,6 +48,34 @@ test("company documents are required, and proof of nature is required only witho
     missingCompanyDocuments([], { primary_website: "https://example.com" }),
     required,
   );
+  const withoutMemart = required.filter(
+    (title) => title !== "Memorandum and articles",
+  );
+  assert.deepEqual(
+    missingCompanyDocuments([], {
+      business_profile: {
+        business_type: "sole_prop",
+        primary_website: "https://example.com",
+      },
+    }),
+    withoutMemart,
+  );
+  assert.deepEqual(
+    missingCompanyDocuments([], {
+      business_type: "Sole Proprietorship",
+      primary_website: "https://example.com",
+    }),
+    withoutMemart,
+  );
+  assert.deepEqual(
+    missingCompanyDocuments([], {
+      business_profile: {
+        business_type: "llc",
+        primary_website: "https://example.com",
+      },
+    }),
+    required,
+  );
 });
 
 test("a slot is satisfied only by a company file saved with that description", () => {
@@ -65,7 +93,11 @@ test("a slot is satisfied only by a company file saved with that description", (
 });
 
 test("document slot requirements stay on the documents step", () => {
-  for (const title of [...required, "Proof of nature of business"])
+  for (const title of [
+    ...required,
+    "Ownership structure chart",
+    "Proof of nature of business",
+  ])
     assert.equal(requirementStage(title), 4);
   assert.equal(
     companyDocumentRequirementMessage("Memorandum and articles"),
@@ -74,6 +106,12 @@ test("document slot requirements stay on the documents step", () => {
   assert.equal(
     companyDocumentRequirementMessage("Proof of nature of business"),
     "Upload proof of nature of business, or add a business website.",
+  );
+  assert.equal(
+    companyDocumentRequirementMessage(
+      "ownership_structure_attestation_or_document",
+    ),
+    "Upload Ownership structure chart",
   );
 });
 

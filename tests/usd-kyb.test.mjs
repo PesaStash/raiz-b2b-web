@@ -19,6 +19,7 @@ import {
   reconcilePeople,
 } from "../src/lib/usd-kyb/model.ts";
 import { canMakeRequest, isPublicPath } from "../src/lib/permissions.ts";
+import { isOptionalOwnershipRequirement } from "../src/lib/usd-kyb/documents.ts";
 
 test("version-changing saves and actions run in order and failures do not poison the queue", async () => {
   const queue = new SaveQueue();
@@ -385,7 +386,10 @@ test("ownership evidence belongs to Documents, while ownership percentages stay 
   ];
   const blockers = (step) =>
     missing.filter(
-      (key) => !deferredRequirements.has(key) && requirementStage(key) === step,
+      (key) =>
+        !deferredRequirements.has(key) &&
+        !isOptionalOwnershipRequirement(key) &&
+        requirementStage(key) === step,
     );
   assert.deepEqual(blockers(2), []);
   assert.deepEqual(blockers(4), [
@@ -393,8 +397,10 @@ test("ownership evidence belongs to Documents, while ownership percentages stay 
     "documents",
     "ownership_structure_attestation_or_document",
   ]);
-  assert.ok(
-    !deferredRequirements.has("ownership_structure_attestation_or_document"),
+  assert.deepEqual(blockers(5), ["signed_agreement_id"]);
+  assert.equal(
+    isOptionalOwnershipRequirement("ownership_structure_attestation_or_document"),
+    false,
   );
 });
 

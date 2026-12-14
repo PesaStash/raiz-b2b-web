@@ -160,7 +160,9 @@ export default function KybTerms({
       <p className="text-sm leading-[21px] text-kyb-muted">
         {accepted
           ? "Your signed agreement is saved on this verification case."
-          : "Review and accept Bridge’s hosted account terms before submitting your business for operations review."}
+          : editor.editable
+            ? "Review and accept Bridge’s hosted account terms before submitting your business for operations review."
+            : "Review and accept Bridge’s hosted account terms so operations can continue this verification."}
       </p>
       <div className="flex gap-2 ">
       {!accepted && writable && (
