@@ -31,6 +31,7 @@ import {
   companyDocumentRequirementMessage,
   isOptionalOwnershipRequirement,
   missingCompanyDocuments,
+  shownRequirements,
 } from "@/lib/usd-kyb/documents";
 import type { KybPerson } from "@/types/usdKyb";
 import type { KybEditor } from "@/lib/hooks/useUsdKyb";
@@ -74,6 +75,7 @@ export function Requirements({
       ...(editor.bundle?.review_blockers ?? []).filter(isBridgeAgreementRequirement),
     ]),
   ].filter(applies);
+  const outstanding = shownRequirements(hard);
   const pending = [
     ...new Set([
       ...editor.missing.filter((key) => deferredRequirements.has(key)),
@@ -82,11 +84,11 @@ export function Requirements({
   ].filter((key) => applies(key) && !isBridgeAgreementRequirement(key));
   return (
     <>
-      {hard.length > 0 && (
+      {outstanding.length > 0 && (
         <Notice error>
           <p className="font-semibold">These items need attention</p>
           <ul className="mt-2 space-y-2">
-            {hard.map((key) => (
+            {outstanding.map((key) => (
               <li key={key}>
                 {navigate ? (
                   <button

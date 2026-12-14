@@ -30,7 +30,8 @@ export const companyDocumentSlots = [
     title: "Ownership structure chart",
     helper: "Show who owns the business and each owner’s percentage",
     purpose: "ownership_chart",
-    requirement: "optional",
+    // "optional" stays in the type so this can be flipped back without a UI change.
+    requirement: "always" as "always" | "optional",
   },
   {
     title: "Proof of nature of business",
@@ -78,9 +79,20 @@ export function isSoleProprietorship(draft: Record<string, unknown> | undefined)
   return type === "sole_prop" || type === "sole_proprietorship";
 }
 
-/** The API still reports this when the chart is absent. The flow does not require it. */
-export function isOptionalOwnershipRequirement(key: string) {
-  return key === "ownership_structure_attestation_or_document";
+/**
+ * Required while the API still lists `ownership_structure_attestation_or_document`.
+ * Return true again once the backend no longer requires it.
+ */
+export function isOptionalOwnershipRequirement(_key: string) {
+  return false;
+}
+
+/** The chart upload already covers this API key, so don’t list both. */
+export function shownRequirements(keys: string[]) {
+  if (!keys.includes("Ownership structure chart")) return keys;
+  return keys.filter(
+    (key) => key !== "ownership_structure_attestation_or_document",
+  );
 }
 
 export function slotIsRequired(
@@ -119,6 +131,8 @@ export function isCompanyDocumentRequirement(key: string) {
 }
 
 export function companyDocumentRequirementMessage(key: string) {
+  if (key === "ownership_structure_attestation_or_document")
+    return "Upload Ownership structure chart";
   const slot = companyDocumentSlots.find((item) => item.title === key);
   if (!slot) return undefined;
   if (slot.requirement === "without_website")

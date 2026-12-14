@@ -41,6 +41,7 @@ import { RequestUsdOnboardingApi } from "@/services/business";
 import {
   companyDocumentRequirementMessage,
   isOptionalOwnershipRequirement,
+  shownRequirements,
   missingCompanyDocuments,
 } from "@/lib/usd-kyb/documents";
 import KybReview, { SubmittedCase } from "./KybReview";
@@ -202,8 +203,9 @@ export function KybWorkspace({
       ...(result.validation.validation.field_errors ?? []).map(error => error.field),
       ...editor.inputErrors.map(error => error.field),
     ])].filter(k => blocksLocalReview(k) && requirementStage(k) === step);
-    if (errors.length) {
-      setIssues(errors);
+    const stepErrors = shownRequirements(errors);
+    if (stepErrors.length) {
+      setIssues(stepErrors);
       return;
     }
     await navigate(step + 1);
@@ -220,8 +222,9 @@ export function KybWorkspace({
         ...(validation.validation.field_errors ?? []).map(error => error.field),
         ...editor.inputErrors.map(error => error.field),
       ])].filter(blocksLocalReview);
-      if (hard.length) {
-        setIssues(hard);
+      const blockers = shownRequirements(hard);
+      if (blockers.length) {
+        setIssues(blockers);
         editor.setMissing(validation.validation.missing_requirements);
         return validation;
       }

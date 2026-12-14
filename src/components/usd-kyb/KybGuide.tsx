@@ -246,40 +246,40 @@ export default function SetupGuide({
             const doneCount = sectionTasks.filter((t) => t.done).length;
             const sectionDone = doneCount === sectionTasks.length;
             return (
-            <button
-              type="button"
-              key={g.title}
-              onClick={() => {
-                setGroup(index);
-                setOpen(
-                  Math.max(
-                    0,
-                    sectionTasks.findIndex((t) => !t.done),
-                  ),
-                );
-              }}
-              aria-current={group === index ? "step" : undefined}
-              className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3.5 text-left aria-[current=step]:border-kyb-border aria-[current=step]:shadow-[0_4px_8px_rgba(20,20,30,0.05)]"
-            >
-              {sectionDone ? (
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#E8F7EF]">
-                  <Image src="/images/kyb/done.svg" width={22} height={22} alt="" />
+              <button
+                type="button"
+                key={g.title}
+                onClick={() => {
+                  setGroup(index);
+                  setOpen(
+                    Math.max(
+                      0,
+                      sectionTasks.findIndex((t) => !t.done),
+                    ),
+                  );
+                }}
+                aria-current={group === index ? "step" : undefined}
+                className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3.5 text-left aria-[current=step]:border-kyb-border aria-[current=step]:shadow-[0_4px_8px_rgba(20,20,30,0.05)]"
+              >
+                {sectionDone ? (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#E8F7EF]">
+                    <Image src="/images/kyb/done.svg" width={22} height={22} alt="" />
+                  </span>
+                ) : (
+                  <KybIcon name={g.icon} circle />
+                )}
+                <span className="flex-1">
+                  <span className="block text-[15px] font-semibold">
+                    {g.title}
+                  </span>
+                  <span className="mt-1 block text-xs text-kyb-muted">
+                    {doneCount} of {sectionTasks.length} done
+                  </span>
                 </span>
-              ) : (
-                <KybIcon name={g.icon} circle />
-              )}
-              <span className="flex-1">
-                <span className="block text-[15px] font-semibold">
-                  {g.title}
+                <span className="-rotate-90">
+                  <KybIcon name="chevron" />
                 </span>
-                <span className="mt-1 block text-xs text-kyb-muted">
-                  {doneCount} of {sectionTasks.length} done
-                </span>
-              </span>
-              <span className="-rotate-90">
-                <KybIcon name="chevron" />
-              </span>
-            </button>
+              </button>
             );
           })}
         </nav>
