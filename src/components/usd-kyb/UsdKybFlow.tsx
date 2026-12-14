@@ -36,11 +36,12 @@ import {
 import PeopleStage from "./PeopleStage";
 import DocumentsStage from "./DocumentsStage";
 import KybTerms from "./KybTerms";
-import { isBridgeAgreementRequirement, needsBridgeAgreement, signedAgreementId } from "@/lib/usd-kyb/agreement";
+import { signedAgreementId } from "@/lib/usd-kyb/agreement";
 import { RequestUsdOnboardingApi } from "@/services/business";
 import {
   companyDocumentRequirementMessage,
   isOptionalOwnershipRequirement,
+  shownRequirements,
   missingCompanyDocuments,
 } from "@/lib/usd-kyb/documents";
 import KybReview, { SubmittedCase } from "./KybReview";
@@ -91,11 +92,8 @@ export function KybWorkspace({
   const [termsBusy, setTermsBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
-  const legacyBankSetup = needsBridgeAgreement(editor.bundle?.case);
   const blocksLocalReview = (key: string) =>
-    !deferredRequirements.has(key) &&
-    !isOptionalOwnershipRequirement(key) &&
-    (legacyBankSetup || !isBridgeAgreementRequirement(key));
+    !deferredRequirements.has(key) && !isOptionalOwnershipRequirement(key);
   const [issues, setIssueState] = useState<string[]>([]);
   const setIssues = (keys: string[]) => {
     setIssueState(keys);
@@ -105,9 +103,11 @@ export function KybWorkspace({
         description: keys
           .map(
             (key) =>
-              companyDocumentRequirementMessage(key) ??
-              personRequirementMessage(key, editor.people) ??
-              label(key.replaceAll(".", " · ")),
+              key === "signed_agreement_id"
+                ? "Account terms"
+                : (companyDocumentRequirementMessage(key) ??
+                  personRequirementMessage(key, editor.people) ??
+                  label(key.replaceAll(".", " · "))),
           )
           .join(", "),
       });
@@ -203,14 +203,15 @@ export function KybWorkspace({
       ...(result.validation.validation.field_errors ?? []).map(error => error.field),
       ...editor.inputErrors.map(error => error.field),
     ])].filter(k => blocksLocalReview(k) && requirementStage(k) === step);
-    if (errors.length) {
-      setIssues(errors);
+    const stepErrors = shownRequirements(errors);
+    if (stepErrors.length) {
+      setIssues(stepErrors);
       return;
     }
     await navigate(step + 1);
   };
   const submit = async () => {
-    if (!declaration || termsBusy || (legacyBankSetup && !signedAgreementId(editor.bundle))) return;
+    if (!declaration || termsBusy || !signedAgreementId(editor.bundle)) return;
     editor.revealRequiredErrors();
     await editor.command(async (current) => {
       await editor.prepareAssociatedPersons();
@@ -221,8 +222,9 @@ export function KybWorkspace({
         ...(validation.validation.field_errors ?? []).map(error => error.field),
         ...editor.inputErrors.map(error => error.field),
       ])].filter(blocksLocalReview);
-      if (hard.length) {
-        setIssues(hard);
+      const blockers = shownRequirements(hard);
+      if (blockers.length) {
+        setIssues(blockers);
         editor.setMissing(validation.validation.missing_requirements);
         return validation;
       }
@@ -233,7 +235,7 @@ export function KybWorkspace({
         setIssues(["associated_persons.invitations"]);
         return fresh;
       }
-      if (legacyBankSetup && !signedAgreementId(fresh)) {
+      if (!signedAgreementId(fresh)) {
         setIssues(["signed_agreement_id"]);
         return fresh;
       }
@@ -412,9 +414,11 @@ export function KybWorkspace({
                             void navigate(requirementStage(key), key)
                           }
                         >
-                          {companyDocumentRequirementMessage(key) ??
-                            personRequirementMessage(key, editor.people) ??
-                            label(key.replaceAll(".", " · "))}
+                          {key === "signed_agreement_id"
+                            ? "Account terms"
+                            : (companyDocumentRequirementMessage(key) ??
+                              personRequirementMessage(key, editor.people) ??
+                              label(key.replaceAll(".", " · ")))}
                         </button>
                       </li>
                     ))}
@@ -447,7 +451,7 @@ export function KybWorkspace({
                   editor={editor}
                   navigate={(n, key) => void navigate(n, key)}
                 />
-                {legacyBankSetup && <KybTerms editor={editor} onBusyChange={setTermsBusy} />}
+                <KybTerms editor={editor} onBusyChange={setTermsBusy} />
                 <div
                   className={`mt-6 rounded-xl border border-kyb-outline bg-kyb-selected p-4 ${!editor.editable || editor.busy || termsBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                   onClick={(event) => {
@@ -506,7 +510,7 @@ export function KybWorkspace({
                       !editor.editable ||
                       !declaration ||
                       termsBusy ||
-                      (legacyBankSetup && !signedAgreementId(editor.bundle))
+                      !signedAgreementId(editor.bundle)
                     }
                     loading={editor.busy}
                     onClick={() => void submit()}

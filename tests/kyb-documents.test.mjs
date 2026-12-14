@@ -24,9 +24,10 @@ const required = [
   "Status report (Form CAC 1.1)",
   "Memorandum and articles",
   "Proof of business address",
+  "Ownership structure chart",
 ];
 
-test("company documents are required, the ownership chart is optional, and proof of nature is required only without a website", () => {
+test("company documents and the ownership chart are required, and proof of nature is required only without a website", () => {
   assert.deepEqual(missingCompanyDocuments([], {}), [
     ...required,
     "Proof of nature of business",
@@ -105,6 +106,12 @@ test("document slot requirements stay on the documents step", () => {
   assert.equal(
     companyDocumentRequirementMessage("Proof of nature of business"),
     "Upload proof of nature of business, or add a business website.",
+  );
+  assert.equal(
+    companyDocumentRequirementMessage(
+      "ownership_structure_attestation_or_document",
+    ),
+    "Upload Ownership structure chart",
   );
 });
 

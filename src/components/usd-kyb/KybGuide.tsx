@@ -241,38 +241,47 @@ export default function SetupGuide({
       <Greeting editor={editor} />
       <div className="grid items-start gap-5 desktop:grid-cols-[minmax(210px,300px)_minmax(0,1fr)] lg:grid-cols-[minmax(200px,250px)_minmax(0,1fr)]">
         <nav aria-label="Setup sections" className="space-y-2">
-          {taskGroups.map((g, index) => (
-            <button
-              type="button"
-              key={g.title}
-              onClick={() => {
-                setGroup(index);
-                setOpen(
-                  Math.max(
-                    0,
-                    groupTasks(editor, index).findIndex((t) => !t.done),
-                  ),
-                );
-              }}
-              aria-current={group === index ? "step" : undefined}
-              className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3.5 text-left aria-[current=step]:border-kyb-border aria-[current=step]:shadow-[0_4px_8px_rgba(20,20,30,0.05)]"
-            >
-              <KybIcon name={g.icon} circle />
-              <span className="flex-1">
-                <span className="block text-[15px] font-semibold">
-                  {g.title}
+          {taskGroups.map((g, index) => {
+            const sectionTasks = groupTasks(editor, index);
+            const doneCount = sectionTasks.filter((t) => t.done).length;
+            const sectionDone = doneCount === sectionTasks.length;
+            return (
+              <button
+                type="button"
+                key={g.title}
+                onClick={() => {
+                  setGroup(index);
+                  setOpen(
+                    Math.max(
+                      0,
+                      sectionTasks.findIndex((t) => !t.done),
+                    ),
+                  );
+                }}
+                aria-current={group === index ? "step" : undefined}
+                className="flex w-full items-center gap-3 rounded-2xl border border-transparent p-3.5 text-left aria-[current=step]:border-kyb-border aria-[current=step]:shadow-[0_4px_8px_rgba(20,20,30,0.05)]"
+              >
+                {sectionDone ? (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#E8F7EF]">
+                    <Image src="/images/kyb/done.svg" width={22} height={22} alt="" />
+                  </span>
+                ) : (
+                  <KybIcon name={g.icon} circle />
+                )}
+                <span className="flex-1">
+                  <span className="block text-[15px] font-semibold">
+                    {g.title}
+                  </span>
+                  <span className="mt-1 block text-xs text-kyb-muted">
+                    {doneCount} of {sectionTasks.length} done
+                  </span>
                 </span>
-                <span className="mt-1 block text-xs text-kyb-muted">
-                  {index === 0
-                    ? "3 of 3 done"
-                    : `${groupTasks(editor, index).filter((t) => t.done).length} of ${groupTasks(editor, index).length} done`}
+                <span className="-rotate-90">
+                  <KybIcon name="chevron" />
                 </span>
-              </span>
-              <span className="-rotate-90">
-                <KybIcon name="chevron" />
-              </span>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </nav>
         <section className="overflow-hidden rounded-2xl border border-kyb-border">
           <header className="flex items-center justify-between gap-3 border-b border-kyb-border p-6">
