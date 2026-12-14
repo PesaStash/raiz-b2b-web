@@ -396,6 +396,7 @@ test("ownership evidence belongs to Documents, while ownership percentages stay 
     "business_website_or_proof_of_nature_of_business",
     "documents",
   ]);
+  assert.deepEqual(blockers(5), ["signed_agreement_id"]);
   assert.equal(
     isOptionalOwnershipRequirement("ownership_structure_attestation_or_document"),
     true,

@@ -281,11 +281,13 @@ export function AccountChoices({
   name,
   onContinue,
   walletOption,
+  addressNote,
 }: {
   nigerian: boolean;
   name?: string;
   onContinue: (choice: AccountChoice) => void;
   walletOption?: ReactNode;
+  addressNote?: ReactNode;
 }) {
   const [selected, setSelected] = useState<AccountChoice>(
     nigerian ? "BOTH" : "USD",
@@ -382,7 +384,7 @@ export function AccountChoices({
           );
         })}
       </div>
-      {walletOption}
+      {addressNote}
       <Notice>
         {name || "Your business"}’s basic details are saved. We’ll fill them in
         for you.
@@ -395,7 +397,48 @@ export function AccountChoices({
           Continue with {selected === "BOTH" ? "both" : selected}
         </Action>
       </footer>
+      {walletOption}
     </OnboardingPanel>
+  );
+}
+function NgnWalletPrompt({
+  onCreate,
+  onDismiss,
+}: {
+  onCreate: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3 text-[13px] text-kyb-muted">
+        <span className="h-px flex-1 bg-kyb-border" />
+        Or
+        <span className="h-px flex-1 bg-kyb-border" />
+      </div>
+      <div className="relative flex flex-wrap items-center gap-3 rounded-2xl bg-kyb-soft py-3 pl-4 pr-12">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 text-sm leading-5">
+          <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-kyb-muted">
+            Optional
+          </span>
+          Skip the long checks for a lighter wallet: up to ₦300,000, no account number.
+        </p>
+        <button
+          type="button"
+          onClick={onCreate}
+          className="h-10 shrink-0 rounded-xl border border-kyb-border bg-white px-4 text-sm font-semibold hover:bg-kyb-selected"
+        >
+          Create NGN wallet
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full text-lg leading-none text-kyb-muted hover:bg-white"
+        >
+          ×
+        </button>
+      </div>
+    </div>
   );
 }
 export function AccountsPage() {
@@ -403,6 +446,7 @@ export function AccountsPage() {
   const router = useRouter();
   const status = useKybNavigation(user);
   const [createWallet, setCreateWallet] = useState(false);
+  const [walletPromptOpen, setWalletPromptOpen] = useState(true);
   const canCreateWallet = canCreateNgnWallet(user, user?.business_account?.business_verifications?.[0]?.verification_status);
   const hasRequest = hasSubmittedKyb(status.data?.case);
   useEffect(() => {
@@ -417,15 +461,13 @@ export function AccountsPage() {
           user?.business_account?.entity?.country?.country_code === "NG"
         }
         name={user?.business_account?.business_name}
-        walletOption={canCreateWallet ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-kyb-border bg-kyb-selected p-4">
-            <div>
-              <p className="font-semibold">Start with a naira wallet</p>
-              <p className="text-sm text-kyb-muted">Hold and pay in naira with a maximum balance of ₦300,000.</p>
-            </div>
-            <Action onClick={() => setCreateWallet(true)}>Create naira wallet</Action>
-          </div>
-        ) : user && !user.business_account.entity.entity_address?.length ? (
+        walletOption={canCreateWallet && walletPromptOpen ? (
+          <NgnWalletPrompt
+            onCreate={() => setCreateWallet(true)}
+            onDismiss={() => setWalletPromptOpen(false)}
+          />
+        ) : undefined}
+        addressNote={!canCreateWallet && user && !user.business_account.entity.entity_address?.length ? (
           <Notice>Save your business address before creating a naira wallet. <button className="underline" onClick={() => router.push("/onboarding/business")}>Add business address</button></Notice>
         ) : undefined}
         onContinue={(choice) => {
