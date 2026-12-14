@@ -27,12 +27,18 @@ vm.runInNewContext(
     },
   },
 );
-const { signedAgreementId, persistAgreement } = agreementModule.exports;
+const { signedAgreementId, persistAgreement, needsBridgeAgreement } =
+  agreementModule.exports;
 const bundle = (status, id) => ({
   case: { status, draft_payload: id ? { signed_agreement_id: id } : {} },
   prefilled_draft: {},
 });
 
+test("first-time collecting cases still require a signed agreement before submit", () => {
+  assert.equal(needsBridgeAgreement({ status: "collecting" }), false);
+  assert.equal(signedAgreementId(bundle("collecting")), "");
+  assert.equal(signedAgreementId(bundle("awaiting_admin_review")), "");
+});
 test("terms status reads both root and sectioned backend agreement fields", () => {
   assert.equal(signedAgreementId(bundle("collecting", "signed")), "signed");
   assert.equal(
