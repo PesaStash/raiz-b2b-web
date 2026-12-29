@@ -1,6 +1,12 @@
 "use client";
-import { endSession, sessionGeneration } from "@/lib/session";
-import { isInactiveFlag, isPublicPath } from "@/lib/permissions";
+import {
+  endSession,
+  isSessionEnding,
+  sessionGeneration,
+  subscribeSessionEnding,
+} from "@/lib/session";
+import { isInactiveFlag } from "@/lib/permissions";
+import { isSessionExemptPath } from "@/lib/sessionExpiry";
 import { FetchUserApi } from "@/services/user";
 import { FetchTreasuryBalancesApi } from "@/services/globalBalance";
 import { isWalletOnly } from "@/lib/businessWallets";
@@ -11,17 +17,23 @@ import { trackUserDataOnce } from "@/utils/analytics/userProps";
 import { useQuery } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 export const useUser = (options?: { enabled?: boolean }) => {
   const { user, setUser, clearUser, updateUser, showBalance, setShowBalance } =
     useUserStore();
   const pathname = usePathname();
   const signedIn = hasSession();
+  const sessionEnding = useSyncExternalStore(
+    subscribeSessionEnding,
+    isSessionEnding,
+    () => false,
+  );
   // Never fetch the authenticated profile on public payment-link pages.
-  const isPaymentLink = isPublicPath(pathname ?? "");
+  const isPaymentLink = isSessionExemptPath(pathname ?? "");
+  const sessionAlive = signedIn && !sessionEnding;
   const shouldFetch =
-    (options?.enabled ?? true) && signedIn && !isPaymentLink;
+    (options?.enabled ?? true) && sessionAlive && !isPaymentLink;
 
   const {
     data: userData,
@@ -72,15 +84,20 @@ export const useUser = (options?: { enabled?: boolean }) => {
     }
   }, [isError, fetchError]);
 
+  useEffect(() => {
+    if (isPaymentLink || sessionAlive) return;
+    if (user || signedIn) endSession();
+  }, [isPaymentLink, sessionAlive, user, signedIn]);
+
   return {
-    user: userData || user || undefined,
-    isLoading: isFetching,
+    user: sessionAlive ? (userData || user || undefined) : undefined,
+    isLoading: sessionAlive && isFetching,
     error: fetchError,
     setUser,
     updateUser,
     clearUser,
     // refetch() bypasses `enabled`; block it on payment-link pages.
-    refetch: isPaymentLink ? (async () => undefined as never) : refetch,
+    refetch: isPaymentLink || !sessionAlive ? (async () => undefined as never) : refetch,
     isRefetching,
     showBalance,
     setShowBalance,
