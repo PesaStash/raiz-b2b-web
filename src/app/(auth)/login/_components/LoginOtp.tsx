@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LoginOtpApi, LoginApi, ILoginPayload } from "@/services/auth";
 import { toast } from "sonner";
 import { clearUsdOnboardingSessionState, USD_ONBOARDING_QUERY_KEY } from "@/lib/hooks/useUsdOnboarding";
+import { resetSessionEnding } from "@/lib/session";
 import { pushDataLayerEvent } from "@/utils/analytics/dataLayer";
 import EmailVerificationCard from "../../_components/EmailVerificationCard";
 import { otpSchema, sanitizeOtpInput } from "../../register/_components/validation";
@@ -37,6 +38,7 @@ const LoginOtp = ({ setStep, from, email, password }: Props) => {
         method: "email",
         user_id: String(userId),
       });
+      resetSessionEnding();
       clearUsdOnboardingSessionState();
       qc.invalidateQueries({ queryKey: ["user"] });
       qc.invalidateQueries({ queryKey: USD_ONBOARDING_QUERY_KEY });
