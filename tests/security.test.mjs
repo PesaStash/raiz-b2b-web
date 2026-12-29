@@ -14,7 +14,12 @@ import {
   isLoginPath,
   isLogoutPath,
   resolveUpstreamUrl,
+  shouldRejectMissingSession,
 } from "../src/lib/server/raizProxy.ts";
+import {
+  isSessionExemptPath,
+  shouldEndSessionOnAuthFailure,
+} from "../src/lib/sessionExpiry.ts";
 import { isAllowedProofUrl, proofFilename } from "../src/lib/server/files.ts";
 import { safeHttpsUrl } from "../src/lib/safeUrl.ts";
 
@@ -93,6 +98,25 @@ test("proxy only reaches allowed RaizServer paths on the configured host", () =>
   }
   assert.equal(resolveUpstreamUrl(undefined, "/business/x/"), null);
   assert.equal(resolveUpstreamUrl("https://api.example.com/v1", "/business/x/")?.href, "https://api.example.com/v1/business/x/");
+});
+
+test("authenticated proxy calls without a usable session are rejected", () => {
+  assert.equal(shouldRejectMissingSession(false, null), true);
+  assert.equal(shouldRejectMissingSession(false, ""), true);
+  assert.equal(shouldRejectMissingSession(false, "token"), false);
+  assert.equal(shouldRejectMissingSession(true, null), false);
+});
+
+test("dead sessions log out, but live permission 403s do not", () => {
+  assert.equal(shouldEndSessionOnAuthFailure(401, { hasSessionHint: true, path: "/business/transactions/" }), true);
+  assert.equal(shouldEndSessionOnAuthFailure(403, { hasSessionHint: false, path: "/business/transactions/" }), true);
+  assert.equal(shouldEndSessionOnAuthFailure(403, { hasSessionHint: true, path: "/business/account_user/me" }), true);
+  assert.equal(shouldEndSessionOnAuthFailure(403, { hasSessionHint: true, path: "/business/account_user/me/" }), true);
+  assert.equal(shouldEndSessionOnAuthFailure(403, { hasSessionHint: true, path: "/business/wallet/" }), false);
+  assert.equal(shouldEndSessionOnAuthFailure(500, { hasSessionHint: false, path: "/business/wallet/" }), false);
+  assert.equal(isSessionExemptPath("/login"), true);
+  assert.equal(isSessionExemptPath("/fund-wallet/paystack/callback"), true);
+  assert.equal(isSessionExemptPath("/"), false);
 });
 
 test("login responses lose their token before reaching the browser", () => {

@@ -89,6 +89,18 @@ export function isLogoutPath(path: string): boolean {
 }
 
 /**
+ * Authenticated proxy calls must present a usable session token.
+ * Missing or expired cookies are rejected here instead of being forwarded
+ * to RaizServer, which can answer with 401 or 403.
+ */
+export function shouldRejectMissingSession(
+  anonymous: boolean,
+  token: string | null | undefined,
+): boolean {
+  return !anonymous && !token;
+}
+
+/**
  * Takes the token out of a login response so it never reaches page scripts.
  * Returns the token (if any) and the body to send to the browser.
  */

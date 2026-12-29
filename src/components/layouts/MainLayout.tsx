@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import React, { ReactNode } from "react";
+import React, { ReactNode, useEffect, useSyncExternalStore } from "react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import { useAutoLogout } from "@/lib/hooks/useAutoLogout";
@@ -11,6 +11,9 @@ import MobileDrawer from "./MobileDrawer";
 import { MobileNavProvider } from "@/context/MobileNavContext";
 import { SidebarProvider, useSidebar } from "@/context/SidebarContext";
 import CardCheckoutResume from "@/app/(dashboard)/_components/topUp/NgnTopup/CardCheckoutResume";
+import { endSession, isSessionEnding, subscribeSessionEnding } from "@/lib/session";
+import { isSessionExemptPath } from "@/lib/sessionExpiry";
+import { hasSession } from "@/utils/CookiesFunc";
 
 const dashboardRoutes = [
   "/",
@@ -31,12 +34,31 @@ const isDashboardRoute = (pathName: string) =>
     (route) => pathName === route || pathName.startsWith(route + "/"),
   );
 
+const subscribeToNothing = () => () => {};
+
 const MainLayout = ({ children }: { children: ReactNode }) => {
   const pathName = usePathname();
   const shouldShowSideNav = isDashboardRoute(pathName);
+  const ready = useSyncExternalStore(subscribeToNothing, () => true, () => false);
+  const sessionEnding = useSyncExternalStore(
+    subscribeSessionEnding,
+    isSessionEnding,
+    () => false,
+  );
+  const privateSessionGone =
+    ready &&
+    shouldShowSideNav &&
+    !isSessionExemptPath(pathName) &&
+    (!hasSession() || sessionEnding);
 
   useAutoLogout();
-  useSyncSelectedCurrency({ enabled: shouldShowSideNav });
+  useSyncSelectedCurrency({ enabled: shouldShowSideNav && !privateSessionGone });
+
+  useEffect(() => {
+    if (privateSessionGone) endSession();
+  }, [privateSessionGone]);
+
+  if (privateSessionGone) return null;
 
   return (
     <MobileNavProvider>

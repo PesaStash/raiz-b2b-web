@@ -9,25 +9,43 @@ import { clearPendingCardCheckout } from "@/lib/cardCheckoutSession";
 
 let client: QueryClient | undefined;
 let generation = 0;
+let ending = false;
+let redirecting = false;
+const endingListeners = new Set<() => void>();
+
 export const sessionGeneration = () => generation;
+export const isSessionEnding = () => ending;
+export function subscribeSessionEnding(listener: () => void) {
+  endingListeners.add(listener);
+  return () => {
+    endingListeners.delete(listener);
+  };
+}
+function notifySessionEnding() {
+  for (const listener of endingListeners) listener();
+}
+export function markSessionEnding() {
+  if (ending) return;
+  ending = true;
+  notifySessionEnding();
+}
+export function resetSessionEnding() {
+  if (!ending && !redirecting) return;
+  ending = false;
+  redirecting = false;
+  notifySessionEnding();
+}
 export function registerSessionClient(queryClient: QueryClient) {
   client = queryClient;
   return () => { if (client === queryClient) client = undefined; };
 }
 export function refreshSessionProfile() {
+  if (ending) return;
   void client?.invalidateQueries({ queryKey: ["user"] });
 }
-export function clearLocalSession() {
+
+function clearPrivateClientState() {
   generation += 1;
-  clearSessionHint();
-  if (typeof window !== "undefined") {
-    // Clears the httpOnly session cookie, which scripts cannot remove.
-    void fetch("/api/auth/session", {
-      method: "DELETE",
-      headers: { "x-raiz-client": "web" },
-      keepalive: true,
-    }).catch(() => undefined);
-  }
   void client?.cancelQueries();
   client?.clear();
   const entityId = useUserStore.getState().user?.business_account?.entity_id;
@@ -46,7 +64,29 @@ export function clearLocalSession() {
     }
   }
 }
+
+/** Hide signed-in data immediately while the session cookie is still available for logout. */
+export function hidePrivateSessionState() {
+  markSessionEnding();
+  clearPrivateClientState();
+}
+
+export function clearLocalSession() {
+  markSessionEnding();
+  clearSessionHint();
+  if (typeof window !== "undefined") {
+    // Clears the httpOnly session cookie, which scripts cannot remove.
+    void fetch("/api/auth/session", {
+      method: "DELETE",
+      headers: { "x-raiz-client": "web" },
+      keepalive: true,
+    }).catch(() => undefined);
+  }
+  clearPrivateClientState();
+}
 export function endSession(deactivated = false) {
   clearLocalSession();
-  if (typeof window !== "undefined") window.location.replace(deactivated ? "/login?reason=deactivated" : "/login");
+  if (typeof window === "undefined" || redirecting) return;
+  redirecting = true;
+  window.location.replace(deactivated ? "/login?reason=deactivated" : "/login");
 }
