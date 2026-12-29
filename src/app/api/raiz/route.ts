@@ -13,6 +13,7 @@ import {
   isLoginPath,
   isLogoutPath,
   resolveUpstreamUrl,
+  shouldRejectMissingSession,
 } from "@/lib/server/raizProxy";
 
 /**
@@ -39,6 +40,9 @@ async function handle(request: NextRequest): Promise<NextResponse> {
 
   const anonymous = request.headers.get(ANONYMOUS_HEADER) === "1";
   const token = anonymous ? null : readSessionToken(request);
+  if (shouldRejectMissingSession(anonymous, token)) {
+    return clearSession(json(401, "Authentication required."), request);
+  }
   const headers = new Headers();
   for (const name of FORWARDED_REQUEST_HEADERS) {
     const value = request.headers.get(name);
